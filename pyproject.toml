@@ -1,0 +1,20 @@
+[project]
+name = "e-boekhouden-mcp"
+version = "0.1.0"
+description = "MCP server for e-boekhouden.nl"
+requires-python = ">=3.11"
+dependencies = [
+    "mcp[cli]>=1.0.0",
+    "httpx>=0.27.0",
+    "python-dotenv>=1.0.0",
+]
+
+[project.scripts]
+e-boekhouden-mcp = "e_boekhouden_mcp:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/e_boekhouden_mcp"]
