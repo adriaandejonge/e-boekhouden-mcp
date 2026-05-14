@@ -370,7 +370,7 @@ def list_invoices(
 ) -> Any:
     """
     List invoices.
-    date filter supports operators: [eq]2024-01-15, [gt]2024-01-01, [lt]2024-12-31.
+    date filter supports operators: [eq]2024-01-15, [gt]2024-01-01, [gte]2024-01-01, [lt]2024-12-31, [lte]2024-12-31.
     invoice_number filter supports: [eq]F2024-001, [like]F2024-%.
     """
     return _get_client().get(
@@ -469,7 +469,7 @@ def list_mutations(
 ) -> Any:
     """
     List accounting mutations (boekingen).
-    date filter supports operators: [eq]2024-01-15, [gt]2024-01-01, [lt]2024-12-31.
+    date filter supports operators: [eq]2024-01-15, [gt]2024-01-01, [gte]2024-01-01, [lt]2024-12-31, [lte]2024-12-31.
     """
     return _get_client().get(
         "/v1/mutation",
@@ -494,6 +494,7 @@ def create_mutation(
     type: str,
     date: str,
     rows_json: str,
+    ledger_id: Optional[int] = None,
     invoice_number: Optional[str] = None,
     term_of_payment: Optional[int] = None,
     in_ex_vat: str = "EX",
@@ -504,28 +505,35 @@ def create_mutation(
     """
     Create an accounting mutation.
 
-    type: mutation type, e.g. "FactuurIn", "FactuurUit", "Memoriaal",
-      "GeldOntvangen", "GeldUitgegeven", "Inkoop", "Verkoop"
+    type: mutation type as a string number — "1" through "7":
+      "1" = Invoice received (inkoopfactuur)
+      "2" = Invoice sent (verkoopfactuur)
+      "3" = Invoice payment received
+      "4" = Invoice payment sent
+      "5" = Money received (bank/kas ontvangst)
+      "6" = Money sent (directe betaling)
+      "7" = General journal entry (memoriaal)
     date: ISO date, e.g. "2024-01-15"
+    ledger_id: top-level header ledger (required by API). Use 49421171 for
+      Crediteuren (type 1), 49421168 for Bankrekening ING (types 4, 5, 6).
     in_ex_vat: "EX" or "IN"
 
     rows_json — required JSON array of ledger rows, e.g.:
-      [{"ledgerId": 1, "vatCode": "HOOG_VERK_21", "creditDebit": "D",
-        "amount": 121.0, "description": "Consulting"}]
-    creditDebit: "D" = debit, "C" = credit
+      [{"ledgerId": 1, "vatCode": "GEEN", "amount": 121.0, "description": "Consulting"}]
+    For type 4 rows, include "invoiceNumber" to match the original invoice.
     """
     body: dict = {
         "type": type,
+        "ledgerId": ledger_id,
         "invoiceNumber": invoice_number,
         "date": date,
         "termOfPayment": term_of_payment,
         "inExVat": in_ex_vat,
         "description": description,
         "paymentReference": payment_reference,
+        "relationId": relation_id,
         "rows": json.loads(rows_json),
     }
-    if relation_id is not None:
-        body["relation"] = {"relationId": relation_id}
     return _get_client().post("/v1/mutation", body)
 
 
