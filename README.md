@@ -127,15 +127,51 @@ For **Claude Code** (`.claude/settings.json` in your project or
 
 ---
 
-## Known missing functionality
+## Known API limitations
 
-The e-boekhouden.nl REST API does not currently expose everything the web app
-can do. Notable gaps:
+These are confirmed gaps discovered through live use. They reflect the state of
+the e-boekhouden.nl REST API, not this MCP server — there is nothing to fix here
+unless the upstream API adds the endpoints.
 
-- **Digital archive / attachments** — uploading or downloading receipts,
-  invoices, and other documents is not available through the API.
-  If you have found an undocumented endpoint for this, please open an issue or
-  PR — we would love to know.
+### Mutations are immutable via API
+
+`/v1/mutation` only supports `GET` (list/get) and `POST` (create). There is no
+`PUT`, `PATCH`, or `DELETE`. Once a mutation is created through the API you
+cannot correct it programmatically — you must edit or delete it through the
+e-boekhouden web interface.
+
+This means: if you book a mutation with a wrong amount, wrong ledger, or a typo
+in the description, there is no way to fix it without leaving the API. Keep
+drafts and validate carefully before calling `create_mutation`.
+
+### Filter operators must be in the query key, not the value
+
+The API documentation describes filter syntax as `?parameter[gt]=value`, but
+this is easy to get wrong. If you pass the operator as a value prefix
+(`?date=[gt]2026-01-01`) you get an HTTP 400 with `"Invalid argument(s) for
+filter."` This MCP server handles the translation automatically via
+`_expand_filters()` in `client.py` — pass `"[gte]2026-01-01"` as the value and
+it will be rewritten to the correct query key before the request is sent.
+
+### `create_mutation` quirks
+
+- **`ledgerId` is required** at the top level (the header/contra account). The
+  API rejects mutations without it even though the field is not always mentioned
+  in documentation examples.
+- **`relationId` must be top-level** for type 1 (inkoopfactuur) and inside each
+  row for type 4 (betaling factuur). For types 5 and 6, the API rejects
+  `relationId` entirely — omit it.
+- **`creditDebit` is not accepted** in row objects. The API derives the debit/
+  credit direction from the mutation type and ledger; passing it explicitly
+  causes a validation error.
+- **Description is capped at 50 characters** (API-enforced, silently truncated
+  or rejected depending on the endpoint).
+
+### Other missing functionality
+
+- **Digital archive / attachments** — uploading or downloading receipts and
+  invoices is not available through the API. If you find an undocumented
+  endpoint for this, please open an issue or PR.
 - Quote (offerte) management
 - Bank import / reconciliation flows
 - Some advanced reporting endpoints
